@@ -25,6 +25,7 @@ setup(
     entry_points={
         'console_scripts': [
             'thruster_mixer = rov_control.thruster_mixer:main',
+            'mavros_bridge = rov_control.mavros_bridge:main',
         ],
     },
 )
