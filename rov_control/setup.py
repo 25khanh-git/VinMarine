@@ -26,6 +26,7 @@ setup(
         'console_scripts': [
             'thruster_mixer = rov_control.thruster_mixer:main',
             'mavros_bridge = rov_control.mavros_bridge:main',
+            'mission_basic = rov_control.mission_basic:main',
         ],
     },
 )
