@@ -36,12 +36,14 @@ class GateDetector(Node):
                 gap = (right.x1 - left.x2) / max(w, 1)
                 if gap < self.min_gap:
                     continue
-                self.pub.publish(make_target(
+                t = make_target(
                     msg.header, 'gate',
                     cx=(left.cx + right.cx) / 2.0,
                     cy=(left.cy + right.cy) / 2.0,
                     size=(right.x2 - left.x1) / max(w, 1),
-                    conf=min(left.confidence, right.confidence)))
+                    conf=min(left.confidence, right.confidence))
+                t.skew = self.skew(left, right, msg.image_height)
+                self.pub.publish(t)
                 return
 
         if posts:
@@ -50,6 +52,16 @@ class GateDetector(Node):
                                          box_size(p, w), p.confidence))
         else:
             self.pub.publish(make_target(msg.header))
+
+    @staticmethod
+    def skew(left, right, image_height):
+        """Closer post looks taller. Only trusted if no box is cut by the image edge."""
+        edge = 2.0
+        for d in (left, right):
+            if d.y1 <= edge or d.y2 >= image_height - edge:
+                return 0.0
+        hl, hr = left.y2 - left.y1, right.y2 - right.y1
+        return float((hl - hr) / max(hl + hr, 1e-6))
 
 
 def main():

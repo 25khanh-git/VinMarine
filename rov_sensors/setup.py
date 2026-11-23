@@ -33,6 +33,7 @@ setup(
             'gate_detector = rov_sensors.gate_detector:main',
             'bucket_detector = rov_sensors.bucket_detector:main',
             'pole_detector = rov_sensors.pole_detector:main',
+            'fake_gate_camera = rov_sensors.fake_gate_camera:main',
         ],
     },
 )

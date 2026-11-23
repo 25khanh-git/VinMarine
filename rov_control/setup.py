@@ -27,6 +27,8 @@ setup(
             'thruster_mixer = rov_control.thruster_mixer:main',
             'mavros_bridge = rov_control.mavros_bridge:main',
             'mission_basic = rov_control.mission_basic:main',
+            'mission_gate = rov_control.mission_gate:main',
+            'calibrate_speed = rov_control.calibrate_speed:main',
         ],
     },
 )
