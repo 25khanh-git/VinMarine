@@ -3,13 +3,18 @@
 <package format="3">
   <name>rov_sensors</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>Cameras and YOLO vision for the VinMarine ROV</description>
   <maintainer email="25khanh.nd@vinuni.edu.vn">khanh</maintainer>
   <license>TODO: License declaration</license>
 
   <depend>rclpy</depend>
   <depend>std_msgs</depend>
   <depend>sensor_msgs</depend>
+  <depend>rov_interfaces</depend>
+  <depend>cv_bridge</depend>
+  <depend>ament_index_python</depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>

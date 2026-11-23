@@ -1,0 +1,56 @@
+"""Turn gate-post detections into one gate target (front camera).
+
+The model sees each post separately. Two posts -> label "gate", cx/cy = the gap between them,
+size = gap width. One post -> label "gate_post" so the mission can still turn toward it.
+
+post_class:=navigation_gate_post     (default, main run)
+post_class:=qualification_gate_post  (qualification run)
+"""
+from rclpy.node import Node
+
+from rov_interfaces.msg import DetectionArray, Target
+from rov_sensors.target_utils import box_size, make_target, spin
+
+
+class GateDetector(Node):
+    def __init__(self):
+        super().__init__('gate_detector')
+        self.post_class = self.declare_parameter('post_class', 'navigation_gate_post').value
+        self.min_conf = float(self.declare_parameter('min_confidence', 0.4).value)
+        # Two posts must be at least this far apart (fraction of image width) to count as a gate
+        self.min_gap = float(self.declare_parameter('min_gap', 0.1).value)
+        self.pub = self.create_publisher(Target, 'target', 10)
+        self.create_subscription(DetectionArray, 'detections', self.on_detections, 10)
+        self.get_logger().info(f'Gate detector looking for {self.post_class}')
+
+    def on_detections(self, msg):
+        posts = [d for d in msg.detections
+                 if d.class_name == self.post_class and d.confidence >= self.min_conf]
+        posts.sort(key=lambda d: -d.confidence)
+        w = msg.image_width
+
+        # Best pair: highest-confidence posts that are clearly left and right of each other
+        for i, a in enumerate(posts):
+            for b in posts[i + 1:]:
+                left, right = (a, b) if a.cx < b.cx else (b, a)
+                gap = (right.x1 - left.x2) / max(w, 1)
+                if gap < self.min_gap:
+                    continue
+                self.pub.publish(make_target(
+                    msg.header, 'gate',
+                    cx=(left.cx + right.cx) / 2.0,
+                    cy=(left.cy + right.cy) / 2.0,
+                    size=(right.x2 - left.x1) / max(w, 1),
+                    conf=min(left.confidence, right.confidence)))
+                return
+
+        if posts:
+            p = posts[0]
+            self.pub.publish(make_target(msg.header, 'gate_post', p.cx, p.cy,
+                                         box_size(p, w), p.confidence))
+        else:
+            self.pub.publish(make_target(msg.header))
+
+
+def main():
+    spin(GateDetector)

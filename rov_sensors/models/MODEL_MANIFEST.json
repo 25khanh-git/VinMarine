@@ -1,0 +1,115 @@
+{
+  "schema": "sauvc-opp5-rknn-v1",
+  "model_id": "yolo11n_team_r6_8c_20261122_v1",
+  "checkpoint_variant": "schedule_mosaic",
+  "target": "rk3588",
+  "conversion_mode": "float",
+  "toolkit_version": "2.3.2",
+  "model_file": "yolo11n_r6_640_rk3588_fp.rknn",
+  "rknn_sha256": "711ad1bc12b29aee2191324e5b3701738639d3b4bb4223b8049c08c6838e62c5",
+  "source_pt_sha256": "0179aca8af9c57467b3b627831072ad8382abe1a4fb6053231a6f4b12200242f",
+  "source_rkopt_onnx_sha256": "5b9046d59d9b7d9ffffdb373e71cb4b16ba301ee7616146840391b36ac94df85",
+  "annotation_schema_id": "gate_post_r4_8c",
+  "class_names": [
+    "navigation_gate_post",
+    "orange_flare",
+    "red_flare",
+    "yellow_flare",
+    "blue_flare",
+    "blue_drum",
+    "red_drum",
+    "qualification_gate_post"
+  ],
+  "input_shape": [
+    1,
+    640,
+    640,
+    3
+  ],
+  "input_color": "RGB",
+  "input_layout": "NHWC",
+  "input_dtype": "uint8",
+  "letterbox_pad_value": 114,
+  "mean": [
+    0,
+    0,
+    0
+  ],
+  "std": [
+    255,
+    255,
+    255
+  ],
+  "output_names": [
+    "s8_dfl",
+    "s8_classes",
+    "s8_score_sum",
+    "s16_dfl",
+    "s16_classes",
+    "s16_score_sum",
+    "s32_dfl",
+    "s32_classes",
+    "s32_score_sum"
+  ],
+  "output_shapes": [
+    [
+      1,
+      64,
+      80,
+      80
+    ],
+    [
+      1,
+      8,
+      80,
+      80
+    ],
+    [
+      1,
+      1,
+      80,
+      80
+    ],
+    [
+      1,
+      64,
+      40,
+      40
+    ],
+    [
+      1,
+      8,
+      40,
+      40
+    ],
+    [
+      1,
+      1,
+      40,
+      40
+    ],
+    [
+      1,
+      64,
+      20,
+      20
+    ],
+    [
+      1,
+      8,
+      20,
+      20
+    ],
+    [
+      1,
+      1,
+      20,
+      20
+    ]
+  ],
+  "confidence": 0.35,
+  "nms_iou": 0.45,
+  "box_format": "xyxy_native_pixels",
+  "sdk_load_passed": true,
+  "board_tested": false
+}
