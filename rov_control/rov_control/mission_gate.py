@@ -36,6 +36,15 @@ search_timeout.
 
 Same safety as mission_basic: phase/mission timeouts -> SURFACE, FCU disarmed -> ABORTED,
 Ctrl+C -> zero command.
+
+No depth sensor (use_depth_sensor:=false): mode STABILIZE, dive by time, hold with
+a fixed thrust, surface by time. Trim the robot slightly positively buoyant first.
+    DIVE     z = -dive_speed for dive_time s
+    hold     z = hold_thrust everywhere depth_hold_z() was used (tune until it stays level)
+    SURFACE  z = +surface_speed for surface_time s
+Heading still comes from vfr_hud (compass), so TURN/SETTLE/HOME work the same.
+With a Bar30/Bar02 (use_depth_sensor:=true, the default): ALT_HOLD, dive until target_depth,
+then hold it closed-loop. The robot has one, so this is the normal mode.
 """
 import math
 
@@ -78,9 +87,12 @@ class MissionGate(Node):
         self.depth_kp = p('depth_kp', 0.8).value
         self.depth_deadband = p('depth_deadband', 0.08).value
         self.dive_speed = p('dive_speed', 0.5).value
+        self.use_depth_sensor = bool(p('use_depth_sensor', True).value)
+        self.dive_time = p('dive_time', 3.0).value             # s, no-sensor dive
+        self.hold_thrust = p('hold_thrust', -0.1).value        # z while holding, no sensor
         self.hold_time = p('hold_time', 2.0).value
         # search
-        self.search_speed = p('search_speed', 0.25).value      # forward creep while searching
+        self.search_speed = p('search_speed', 0.9).value      # forward creep while searching
         self.search_sweep = p('search_sweep', 40.0).value      # deg each side of start heading
         self.search_period = p('search_period', 16.0).value    # s for one full left-right sweep
         self.search_timeout = p('search_timeout', 40.0).value  # s, out leg: give up -> SURFACE
@@ -97,18 +109,20 @@ class MissionGate(Node):
         self.align_hold = p('align_hold', 1.0).value           # s centred before GO
         self.align_creep = p('align_creep', 0.15).value        # forward while aligning far away
         self.align_timeout = p('align_timeout', 40.0).value    # s, then go anyway
-        self.approach_speed = p('approach_speed', 0.35).value  # forward in GO
+        self.approach_speed = p('approach_speed', 0.9).value  # forward in GO
         self.near_size = p('near_size', 0.35).value            # gate this wide = close
         self.commit_size = p('commit_size', 0.6).value         # gate this wide = go through
         self.lost_timeout = p('lost_timeout', 3.0).value       # s lost while far -> SEARCH
         self.commit_lost_time = p('commit_lost_time', 0.5).value  # s lost while near -> PASS
         # pass
         self.gate_width = p('gate_width', 1.5).value           # m, outer width of the gate
-        self.camera_hfov = p('camera_hfov', 80.0).value        # deg, front camera
+        # deg, front camera horizontal FOV *in water*. Lens is 130 deg in air; a flat port
+        # shrinks it: tan(h_w/2) = tan(h_air/2) / 1.33 -> ~116 deg. Dome port: keep 130.
+        self.camera_hfov = p('camera_hfov', 116.0).value
         self.speed_per_stick = p('speed_per_stick', 0.6).value  # m/s at x = 1.0, CALIBRATE
         self.pass_clearance = p('pass_clearance', 2.0).value   # m past the gate before turning
         self.pass_time = p('pass_time', 0.0).value             # s, > 0 = fixed, skip the maths
-        self.pass_speed = p('pass_speed', 0.5).value
+        self.pass_speed = p('pass_speed', 0.9).value
         self.pass_duration = 0.0
         # turn
         self.turn_angle = p('turn_angle', 180.0).value
@@ -124,11 +138,15 @@ class MissionGate(Node):
         # end / safety
         self.surface_depth = p('surface_depth', 0.15).value
         self.surface_speed = p('surface_speed', 0.6).value
+        self.surface_time = p('surface_time', 10.0).value      # s, no-sensor surface
         self.phase_timeout = p('phase_timeout', 15.0).value    # dive / turn / surface
         self.approach_timeout = p('approach_timeout', 60.0).value  # s in GO
         self.mission_timeout = p('mission_timeout', 150.0).value
         self.start_delay = p('start_delay', 3.0).value
-        self.mode = p('mode', 'ALT_HOLD').value
+        mode = str(p('mode', 'auto').value)
+        if mode in ('', 'auto'):
+            mode = 'ALT_HOLD' if self.use_depth_sensor else 'STABILIZE'
+        self.mode = mode
         self.disarm_at_end = p('disarm_at_end', True).value
         target_topic = p('target_topic', '/front/gate/target').value
 
@@ -165,6 +183,13 @@ class MissionGate(Node):
         self.t_request = 0.0
         self.create_timer(DT, self.step)
         self.get_logger().info(f'Gate mission up, gate target on {target_topic}')
+        if self.use_depth_sensor:
+            self.get_logger().info(f'Depth sensor: {self.mode}, target {self.target_depth} m')
+        else:
+            self.get_logger().warn(
+                f'NO depth sensor: {self.mode}, dive {self.dive_time:.0f} s at '
+                f'{self.dive_speed}, hold thrust {self.hold_thrust}, '
+                f'surface {self.surface_time:.0f} s')
 
     # ---------- helpers ----------
     def now(self):
@@ -187,7 +212,7 @@ class MissionGate(Node):
                     f'{d:.1f} m = {self.pass_duration:.1f} s')
         self.get_logger().info(
             f'[{self.mission_time():5.1f}s] ({self.leg}) {self.state} -> {state}  '
-            f'(depth {self.depth if self.depth is None else round(self.depth, 2)} m, '
+            f'(depth {self.depth_text()}, '
             f'heading {self.heading})')
         self.state = state
         self.t_state = self.now()
@@ -209,7 +234,14 @@ class MissionGate(Node):
         t.angular.z = clip(yaw)
         self.pub.publish(t)
 
+    def depth_text(self):
+        if not self.use_depth_sensor:
+            return 'no sensor'
+        return f'{self.depth if self.depth is None else round(self.depth, 2)} m'
+
     def depth_hold_z(self):
+        if not self.use_depth_sensor:
+            return self.hold_thrust
         err = self.depth - self.target_depth  # + = too deep
         if abs(err) < self.depth_deadband:
             return 0.0
@@ -391,7 +423,10 @@ class MissionGate(Node):
 
         elif s == 'DIVE':
             self.send(z=-self.dive_speed)
-            if self.depth >= self.target_depth - self.depth_deadband:
+            if not self.use_depth_sensor:
+                if t >= self.dive_time:
+                    self.go('HOLD')
+            elif self.depth >= self.target_depth - self.depth_deadband:
                 self.go('HOLD')
             elif t > self.phase_timeout:
                 self.get_logger().error('Could not reach depth -> SURFACE')
@@ -455,7 +490,11 @@ class MissionGate(Node):
 
         elif s == 'SURFACE':
             self.send(z=self.surface_speed)
-            if self.depth <= self.surface_depth or t > self.phase_timeout:
+            if not self.use_depth_sensor:
+                done = t >= self.surface_time
+            else:
+                done = self.depth <= self.surface_depth or t > self.phase_timeout
+            if done:
                 self.go('DONE')
 
         elif s == 'DONE':

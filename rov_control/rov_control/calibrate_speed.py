@@ -33,7 +33,7 @@ class CalibrateSpeed(Node):
     def __init__(self):
         super().__init__('calibrate_speed')
         p = self.declare_parameter
-        self.commands = [float(c) for c in p('commands', [0.3, 0.5]).value]
+        self.commands = [float(c) for c in p('commands', [0.5, 0.9]).value]
         self.run_time = p('run_time', 10.0).value
         self.accel_time = p('accel_time', 3.0).value
         self.rest_time = p('rest_time', 4.0).value     # stop between runs
@@ -202,7 +202,7 @@ class CalibrateSpeed(Node):
             f'\n===== RESULT =====\n{lines}\n  speed_per_stick = {avg:.2f}\n'
             f'Use it:  ros2 launch rov_bringup sim_gate.launch.py speed_per_stick:={avg:.2f}\n'
             'If the per-command values differ a lot, speed is not proportional to the command:\n'
-            'use the value measured at your pass_speed (default 0.5).')
+            'use the value measured at your pass_speed (default 0.9).')
 
 
 def main():

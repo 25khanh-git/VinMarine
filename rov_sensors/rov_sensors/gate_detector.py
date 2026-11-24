@@ -17,8 +17,9 @@ class GateDetector(Node):
         super().__init__('gate_detector')
         self.post_class = self.declare_parameter('post_class', 'navigation_gate_post').value
         self.min_conf = float(self.declare_parameter('min_confidence', 0.4).value)
-        # Two posts must be at least this far apart (fraction of image width) to count as a gate
-        self.min_gap = float(self.declare_parameter('min_gap', 0.1).value)
+        # Two posts must be at least this far apart (fraction of image width) to count as a gate.
+        # 0.03: with the 116 deg (in water) lens a 1.5 m gate at 8 m is only ~0.055 wide.
+        self.min_gap = float(self.declare_parameter('min_gap', 0.03).value)
         self.pub = self.create_publisher(Target, 'target', 10)
         self.create_subscription(DetectionArray, 'detections', self.on_detections, 10)
         self.get_logger().info(f'Gate detector looking for {self.post_class}')

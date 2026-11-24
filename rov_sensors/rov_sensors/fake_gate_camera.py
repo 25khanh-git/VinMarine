@@ -38,7 +38,7 @@ class FakeGateCamera(Node):
         # camera
         self.width = int(p('image_width', 640).value)
         self.height = int(p('image_height', 480).value)
-        self.hfov = math.radians(p('hfov_deg', 80.0).value)
+        self.hfov = math.radians(p('hfov_deg', 116.0).value)  # 130 deg lens, flat port, in water
         self.cam_forward = p('cam_forward', 0.25).value  # m, camera ahead of model origin
         self.max_range = p('max_range', 8.0).value       # m, visibility in water
         self.min_range = p('min_range', 0.3).value
